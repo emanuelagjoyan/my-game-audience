@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="hy">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ՍԵՓԱԿԱՆ ԽԱՂ (PRO - 48 ՓԱԹԵԹ - CLOUD)</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+    <style>
+        :root {
+            --bg-color: #0f172a; --text-color: #f1f5f9; --card-color: #1e293b; --card-hover: #334155;
+            --accent-color: #38bdf8; --team-1: #ef4444; --team-2: #3b82f6; --team-3: #10b981;
+            --danger-bg: #7f1d1d; --danger-hover: #991b1b;
+        }
+        body { font-family: "Segoe UI", Roboto, Arial, sans-serif; background-color: var(--bg-color); color: var(--text-color); margin: 0; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+        
+        /* ROLE SELECTION OVERLAY */
+        #roleOverlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #0f172a; z-index: 9999; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 30px; }
+        #roleOverlay h1 { font-size: 40px; color: var(--accent-color); text-align: center; margin-bottom: 20px;}
+        .role-btn { background: var(--card-color); border: 2px solid var(--accent-color); color: white; padding: 20px 40px; font-size: 24px; border-radius: 15px; cursor: pointer; transition: 0.3s; width: 350px;}
+        .role-btn:hover { background: var(--accent-color); color: #0f172a; transform: scale(1.05); }
+
+        /* AUDIENCE MODE SPECIFIC STYLES */
+        body.audience-mode .hide-on-audience { display: none !important; }
+        body.audience-mode .team-name-edit { pointer-events: none; }
+        body.audience-mode .grid-cell { pointer-events: none; }
+        body.audience-mode .modal-header { font-size: 60px; text-align: center; margin-top: 50px; color: var(--accent-color); text-shadow: 0 0 20px rgba(56,189,248,0.5);}
+        body.audience-mode #modalQuestion, body.audience-mode #modalAnswer { display: none !important; }
+        body.audience-mode .modal-content { justify-content: center; height: 50vh; background: #0f172a; border: 5px solid var(--accent-color); color: white;}
+
+        /* MENU */
+        #mainMenu { display: none; flex-direction: column; align-items: center; height: 100%; padding: 20px; overflow-y: auto; position: relative; }
+        h1 { margin-bottom: 10px; font-size: 3em; color: var(--accent-color); text-transform: uppercase; text-shadow: 0 0 15px rgba(56,189,248,0.6); text-align: center; letter-spacing: 2px; }
+        .status-bar { margin-bottom: 20px; font-size: 1.2em; color: #94a3b8; }
+        .reset-all-container { margin-bottom: 20px; text-align: center; }
+        .reset-all-btn { background-color: var(--danger-bg); color: #fecaca; border: 2px solid #ef4444; padding: 10px 25px; border-radius: 8px; font-size: 14px; font-weight: bold; cursor: pointer; transition: 0.2s; text-transform: uppercase; letter-spacing: 1px; }
+        .reset-all-btn:hover { background-color: var(--danger-hover); color: white; box-shadow: 0 0 10px rgba(239, 68, 68, 0.5); }
+
+        /* GRID */
+        .menu-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; max-width: 1400px; width: 100%; padding-bottom: 50px; }
+        .package-btn { background-color: var(--card-color); color: white; border: 2px solid var(--accent-color); border-radius: 12px; padding: 10px; font-size: 18px; font-weight: bold; cursor: pointer; transition: all 0.2s; box-shadow: 0 4px 6px rgba(0,0,0,0.3); min-height: 60px; display: flex; align-items: center; justify-content: center; }
+        .package-btn:disabled { background-color: #334155; border-color: #475569; color: #64748b; opacity: 0.5; text-decoration: line-through; pointer-events: none;}
+
+        /* GAME BOARD */
+        #gameAreaWrapper { display: none; flex-direction: column; height: 100%; position: relative;}
+        .scoreboard { background-color: #020617; padding: 10px 20px; display: flex; justify-content: center; align-items: center; gap: 15px; border-bottom: 2px solid #334155; position: sticky; top: 0; z-index: 100; box-shadow: 0 4px 10px rgba(0,0,0,0.5); }
+        .team-score-box { text-align: center; padding: 5px 15px; border-radius: 8px; min-width: 120px; border: 2px solid rgba(255,255,255,0.1); }
+        .team-name-edit { background: transparent; border: none; color: white; font-size: 16px; font-weight: bold; text-align: center; width: 100%; margin-bottom: 2px; }
+        .score-val { font-size: 28px; font-weight: 900; }
+        .t1 { background-color: var(--team-1); } .t2 { background-color: var(--team-2); } .t3 { background-color: var(--team-3); }
+        .control-btn { background: transparent; border: 1px solid #94a3b8; color: #e2e8f0; padding: 8px 15px; border-radius: 6px; cursor: pointer; font-size: 14px; transition: 0.2s; }
+        .control-btn:hover { background: #334155; border-color: white; }
+
+        .game-container { flex: 1; padding: 20px; display: flex; justify-content: center; overflow-y: auto; }
+        .game-grid { display: grid; grid-template-columns: 2.5fr repeat(5, 1fr); gap: 10px; width: 100%; max-width: 1400px; margin-top: 10px; }
+        .grid-cell { background-color: var(--card-color); color: var(--accent-color); display: flex; justify-content: center; align-items: center; font-size: 26px; font-weight: bold; min-height: 100px; border-radius: 8px; cursor: pointer; border: 2px solid #334155; user-select: none; text-align: center; padding: 10px; box-shadow: 0 3px 5px rgba(0,0,0,0.2); transition: transform 0.1s; white-space: pre-wrap; }
+        .category-cell { background-color: #1e3a8a; color: white; font-size: 18px; text-transform: uppercase; cursor: default; border-color: #3b82f6; line-height: 1.2; }
+        .point-cell:hover { background-color: var(--card-hover); transform: scale(1.03); color: white; border-color: var(--accent-color); }
+        .point-cell.played { background-color: #0f172a; color: #334155; border-color: #1e293b; pointer-events: none; box-shadow: none; }
+
+        /* MODAL */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 1000; justify-content: center; align-items: center; }
+        .modal-content { background: #f8fafc; color: #0f172a; width: 85%; max-width: 1000px; padding: 30px; border-radius: 15px; text-align: center; display: flex; flex-direction: column; gap: 20px; box-shadow: 0 0 50px rgba(56,189,248,0.3); }
+        .modal-header { font-size: 22px; color: #64748b; font-weight: bold; text-transform: uppercase;}
+        .question-text { font-size: 30px; font-weight: bold; line-height: 1.4; min-height: 150px; display: flex; align-items: center; justify-content: center; color: #1e293b; }
+        .answer-text { font-size: 26px; color: #059669; font-weight: bold; display: none; padding: 15px; border-top: 2px solid #e2e8f0; }
+        .btn-reveal { background-color: #f59e0b; color: white; border: none; padding: 12px 40px; font-size: 20px; border-radius: 50px; cursor: pointer; margin: 0 auto; display: block; }
+        .scoring-area { display: flex; justify-content: space-around; margin-top: 15px; border-top: 2px solid #e2e8f0; padding-top: 15px; }
+        .team-action-box { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 10px; border-radius: 10px; background: #f1f5f9; width: 30%; }
+        .team-action-box.disabled-team { opacity: 0.3; pointer-events: none; }
+        .btn-score { width: 50px; height: 50px; border-radius: 50%; border: none; font-size: 24px; cursor: pointer; color: white; }
+        .btn-correct { background-color: #22c55e; } .btn-wrong { background-color: #ef4444; }
+        .btn-close-modal { margin-top: 10px; background: #64748b; color: white; border: none; padding: 10px 25px; border-radius: 8px; cursor: pointer; font-size: 16px; }
+
+        @media (max-width: 800px) { .menu-grid { grid-template-columns: repeat(2, 1fr); } .game-grid { grid-template-columns: 1fr; } .grid-cell { min-height: 50px; font-size: 18px; } .question-text { font-size: 22px; } }
+    </style>
+</head>
+<body>
+
+    <div id="roleOverlay">
+        <h1>ՍԵՓԱԿԱՆ ԽԱՂ <br><span style="font-size:18px; color:#94a3b8">(CLOUD VERSION)</span></h1>
+        <button class="role-btn" onclick="initRole('host')">📱 Մտնել որպես ԽԱՂԱՎԱՐ</button>
+        <button class="role-btn" onclick="initRole('audience')">📺 Մտնել որպես ՏԱՂԱՎԱՐ</button>
+    </div>
+
+    <div id="mainMenu">
+        <h1>ՍԵՓԱԿԱՆ ԽԱՂ <span class="hide-on-audience" style="font-size: 16px; color: yellow;">(ԽԱՂԱՎԱՐ)</span></h1>
+        <div class="status-bar hide-on-audience">Չխաղարկված փաթեթներ՝ <span id="packagesLeft">48</span></div>
+        <div class="reset-all-container hide-on-audience">
+            <button class="reset-all-btn" ondblclick="fullResetGame()">🔄 Վերականգնել ամբողջ խաղը</button>
+        </div>
+        <div class="menu-grid" id="menuGridContainer">
+            <h2 id="audienceWaiting" style="display:none; grid-column: 1 / -1; text-align: center; color: #94a3b8; font-size: 30px; margin-top: 100px;">Սպասում ենք խաղի մեկնարկին...</h2>
+        </div>
+    </div>
+
+    <div id="gameAreaWrapper">
+        <div class="scoreboard">
+            <button class="control-btn hide-on-audience" onclick="goToMenu()">🏠 Մենյու</button>
+            <button class="control-btn hide-on-audience" onclick="undoLastAction()">↩️ Ետ</button>
+
+            <div class="team-score-box t1"><input type="text" id="name1" class="team-name-edit" value="Կարմիր" oninput="syncNames(); syncToDB();"><div id="score1" class="score-val">0</div></div>
+            <div class="team-score-box t2"><input type="text" id="name2" class="team-name-edit" value="Կապույտ" oninput="syncNames(); syncToDB();"><div id="score2" class="score-val">0</div></div>
+            <div class="team-score-box t3"><input type="text" id="name3" class="team-name-edit" value="Կանաչ" oninput="syncNames(); syncToDB();"><div id="score3" class="score-val">0</div></div>
+            
+            <button class="control-btn hide-on-audience" onclick="resetGameScore()">↺ 0:0:0</button>
+        </div>
+        <div class="game-container"><div id="gridContainer" class="game-grid"></div></div>
+    </div>
+
+    <div id="questionModal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header"><span id="modalCategory"></span> - <span id="modalValue"></span></div>
+            <div id="modalQuestion" class="question-text"></div>
+            <button class="btn-reveal hide-on-audience" onclick="revealAnswer()">👁️ Պատասխան</button>
+            <div id="modalAnswer" class="answer-text"></div>
+
+            <div class="scoring-area hide-on-audience">
+                <div id="team-box-1" class="team-action-box" style="border-bottom: 5px solid var(--team-1);">
+                    <div id="labelTeam1" style="font-weight:bold;"></div>
+                    <div style="display:flex; gap:10px;">
+                        <button class="btn-score btn-correct" onclick="handleScore(1, true)">✓</button>
+                        <button class="btn-score btn-wrong" onclick="handleScore(1, false)">✕</button>
+                    </div>
+                </div>
+                <div id="team-box-2" class="team-action-box" style="border-bottom: 5px solid var(--team-2);">
+                    <div id="labelTeam2" style="font-weight:bold;"></div>
+                    <div style="display:flex; gap:10px;">
+                        <button class="btn-score btn-correct" onclick="handleScore(2, true)">✓</button>
+                        <button class="btn-score btn-wrong" onclick="handleScore(2, false)">✕</button>
+                    </div>
+                </div>
+                <div id="team-box-3" class="team-action-box" style="border-bottom: 5px solid var(--team-3);">
+                    <div id="labelTeam3" style="font-weight:bold;"></div>
+                    <div style="display:flex; gap:10px;">
+                        <button class="btn-score btn-correct" onclick="handleScore(3, true)">✓</button>
+                        <button class="btn-score btn-wrong" onclick="handleScore(3, false)">✕</button>
+                    </div>
+                </div>
+            </div>
+            <button id="btnCloseNoWinner" class="btn-close-modal hide-on-audience" onclick="closeWithNoWinner()">Փակել (Ոչ ոք)</button>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. FIREBASE ԿԱՐԳԱՎՈՐՈՒՄՆԵՐԸ 
+        // ==========================================
+        const firebaseConfig = {
+            databaseURL: "https://mygame-faab8-default-rtdb.firebaseio.com/",
+            projectId: "mygame-faab8"
+        };
+        
+        if (!firebase.apps.length) { firebase.initializeApp(firebaseConfig); }
+        const db = firebase.database().ref('jeopardyGameSession');
+
+        // ==========================================
+        // 2. ՏՎՅԱԼՆԵՐԻ ԲԱԶԱՆ (ԱՄԲՈՂՋԱԿԱՆ 48 ԲՆԱԳԱՎԱՌ)
+        // ==========================================
+        const masterData = [
+            {name:"Հայկական ֆիլմեր",questions:[{q:"Հովհաննես Թումանյանի հեքիաթի հիման վրա նկարահանված մուլտֆիլմ, որտեղ քեռի Քուչին այդպես էլ գլխարկը չի կարում:",a:"Շունն ու կատուն",v:10},{q:"Էդմոնդ Քեոսայանի կուլտային ֆիլմը չորս ընկերների մասին, ովքեր օգնում են Արամին նվաճել Կարինեի սիրտը:",a:"Տղամարդիկ",v:20},{q:"Ո՞ր ֆիլմում է Մհեր Մկրտչյանի հերոսը ասում. «Ես էնպիսի բան կասեմ, որ ոչ մեկ չիմանա, մենակ դու իմանաս»:",a:"Միմինո (կամ Կտոր մը երկինք)",v:30},{q:"Հենրիկ Մալյանի ֆիլմը, որտեղ գործողությունները տեղի են ունենում գյուղում՝ Իշխանի և Ռեվազի հակամարտության ֆոնին:",a:"Մենք ենք, մեր սարերը",v:40},{q:"Հրաչյա Քոչարի վիպակի հիման վրա նկարահանված ֆիլմ, որը պատմում է Ցեղասպանությունից մազապուրծ Նահապետի մասին:",a:"Նահապետ",v:50}]},
+            {name:"Երաժշտություն",questions:[{q:"Ո՞ր հանճարեղ կոմպոզիտորն է գրել «Գայանե» բալետը և աշխարհահռչակ «Սուսերով պարը»:",a:"Արամ Խաչատրյան",v:10},{q:"Հայկական ազգային փողային գործիք, որը պատրաստվում է ծիրանենու փայտից և ունի թախծոտ ձայն:",a:"Դուդուկ",v:20},{q:"Լիվերպուլյան քառյակը, որը 1960-ականներին հեղափոխություն արեց համաշխարհային ռոք երաժշտության մեջ:",a:"The Beatles",v:30},{q:"Ինչպե՞ս է կոչվում նվագախմբի ղեկավարը, ով փայտիկով ցույց է տալիս ռիթմը և տեմպը:",a:"Դիրիժոր",v:40},{q:"Գերմանացի կոմպոզիտոր, ով իր լավագույն ստեղծագործություններից շատերը գրել է՝ լինելով խուլ:",a:"Լյուդվիգ վան Բեթհովեն",v:50}]},
+            {name:"Արևելյան Ասիա",questions:[{q:"Աշխարհի ամենաերկար պատնեշը, որը կառուցվել է Չինաստանում՝ քոչվորներից պաշտպանվելու համար:",a:"Չինական Մեծ Պարիսպ",v:10},{q:"Ո՞ր քաղաքն է Հարավային Կորեայի մայրաքաղաքը և խոշորագույն տնտեսական կենտրոնը:",a:"Սեուլ",v:20},{q:"Ո՞ր պետության առաջնորդն է Կիմ Չեն Ընը:",a:"Հյուսիսային Կորեա",v:30},{q:"Ասիական այս երկիրը հայտնի է իր «Ծագող արևի երկիր» անվանումով:",a:"Ճապոնիա",v:40},{q:"Չինական փիլիսոփայություն, որը հիմնված է Կոնֆուցիուսի ուսմունքների վրա:",a:"Կոնֆուցիականություն",v:50}]},
+            {name:"Ճապոնիա",questions:[{q:"Ճապոնական ավանդական ուտեստ, որը պատրաստվում է բրնձից, քացախից և հիմնականում հում ծովամթերքից:",a:"Սուշի",v:10},{q:"Ո՞ր լեռն է համարվում Ճապոնիայի խորհրդանիշը և ամենաբարձր կետը:",a:"Ֆուձիյամա (Ֆուջի)",v:20},{q:"Միջնադարյան ճապոնական ռազմիկներ, ովքեր հետևում էին «Բուշիդո» պատվո վարքականոնին:",a:"Սամուրայ",v:30},{q:"Ճապոնական ծաղկային կոմպոզիցիաներ կազմելու ավանդական արվեստը:",a:"Իկեբանա",v:40},{q:"Ինչպե՞ս է կոչվում ճապոնական ազգային հագուստը:",a:"Կիմոնո",v:50}]},
+            {name:"Ծովեր",questions:[{q:"Ծով, որը ողողում է Վրաստանի, Ռուսաստանի, Թուրքիայի և Բուլղարիայի ափերը:",a:"Սև ծով",v:10},{q:"Աշխարհի ամենաաղի ջրային ավազանը, որտեղ հնարավոր չէ սուզվել:",a:"Մեռյալ ծով",v:20},{q:"Ո՞ր ծովն է բաժանում Եվրոպան Աֆրիկայից:",a:"Միջերկրական ծով",v:30},{q:"Աշխարհի ամենամեծ ծովը (մակերեսով), որը գտնվում է Ատլանտյան օվկիանոսում և ափեր չունի:",a:"Սարգասյան ծով",v:40},{q:"Ծով Հյուսիսային սառուցյալ օվկիանոսում, որի անունը նաև գույն է:",a:"Սպիտակ ծով",v:50}]},
+            {name:"Հայտնի կանայք",questions:[{q:"Ֆրանսիայի ազգային հերոսուհի, ով առաջնորդեց ֆրանսիական զորքերը Հարյուրամյա պատերազմում:",a:"Ժաննա դ'Արկ",v:10},{q:"Աշխարհի առաջին կին տիեզերագնացը:",a:"Վալենտինա Տերեշկովա",v:20},{q:"Լեհ-ֆրանսիացի գիտնական, ով միակ կինն է, որ ստացել է երկու Նոբելյան մրցանակ տարբեր ոլորտներում:",a:"Մարի Կյուրի",v:30},{q:"«Փոքրիկ սև զգեստի» և հայտնի օծանելիքի ստեղծող ֆրանսիացի մոդելավորողը:",a:"Կոկո Շանել",v:40},{q:"Բրիտանացի գրող, ով ստեղծել է Հարի Փոթերի կախարդական աշխարհը:",a:"Ջոան Ռոուլինգ",v:50}]},
+            {name:"Մարտարվեստներ",questions:[{q:"Ճապոնական մարտարվեստ, որտեղ մարզիկները կրում են սպիտակ կիմոնո և գունավոր գոտիներ:",a:"Կարատե",v:10},{q:"Կորեական ազգային մարտարվեստ, որը հայտնի է իր բարձր ոտքի հարվածներով:",a:"Տաեկվոնդո",v:20},{q:"Ճապոնական ըմբշամարտ, որտեղ հսկա մարզիկները փորձում են միմյանց դուրս հրել շրջանից:",a:"Սումո",v:30},{q:"Չինական մարտարվեստների ընդհանուր անվանումը (հաճախ կապվում է Շաոլինի հետ):",a:"Ուշու (կամ Կունգ ֆու)",v:40},{q:"Բրազիլական մարտարվեստ, որը համադրում է պարը, ակրոբատիկան և երաժշտությունը:",a:"Կապոեյրա",v:50}]},
+            {name:"Սպորտ",questions:[{q:"Թիմային խաղ, որտեղ 11 խաղացող փորձում են գնդակը խփել հակառակորդի դարպասը (ոտքով):",a:"Ֆուտբոլ",v:10},{q:"Ո՞ր մարզաձևում է հայտնի աշխարհի ամենաարագ մարդը՝ Ուսեյն Բոլտը:",a:"Վազք (աթլետիկա)",v:20},{q:"Մարզաձև, որը խաղում են սառույցի վրա՝ տափօղակով և մականներով:",a:"Հոկեյ",v:30},{q:"Ո՞ր քաղաքում են անցկացվելու 2024 թվականի Ամառային Օլիմպիական խաղերը:",a:"Փարիզ",v:40},{q:"Մտավոր խաղ, որի աշխարհի չեմպիոններից են եղել Տիգրան Պետրոսյանը և Գարրի Կասպարովը:",a:"Շախմատ",v:50}]},
+            {name:"Աֆրիկա",questions:[{q:"Աշխարհի ամենաերկար գետը, որը հոսում է Աֆրիկայի հյուսիս-արևելքով:",a:"Նեղոս",v:10},{q:"Աֆրիկայի ամենամեծ անապատը:",a:"Սահարա",v:20},{q:"Աֆրիկայի ամենաբարձր լեռը (գտնվում է Տանզանիայում):",a:"Կիլիմանջարո",v:30},{q:"Ո՞րն է Եգիպտոսի մայրաքաղաքը:",a:"Կահիրե",v:40},{q:"Աֆրիկյան խոշոր կղզի-պետություն, որը հայտնի է իր եզակի բնությամբ և լեմուրներով:",a:"Մադագասկար",v:50}]},
+            {name:"Մոլորակներ",questions:[{q:"Արեգակնային համակարգի երրորդ մոլորակը, որի վրա կա կյանք:",a:"Երկիր",v:10},{q:"Ամենամեծ մոլորակը մեր համակարգում (գազային հսկա):",a:"Յուպիտեր",v:20},{q:"Մոլորակ, որը կոչվում է «Կարմիր մոլորակ» երկաթի օքսիդի պատճառով:",a:"Մարս",v:30},{q:"Մոլորակ, որը հայտնի է իր տպավորիչ և վառ օղակներով:",a:"Սատուրն",v:40},{q:"Արեգակին ամենամոտ գտնվող փոքր մոլորակը:",a:"Մերկուրի",v:50}]},
+            {name:"Մթնոլորտ",questions:[{q:"Մթնոլորտի այն շերտը, որը պաշտպանում է Երկիրը ուլտրամանուշակագույն ճառագայթներից:",a:"Օզոնային շերտ",v:10},{q:"Օդի բաղադրության մեջ ամենաշատ տոկոս կազմող գազը (78%):",a:"Ազոտ",v:20},{q:"Գազ, որն անհրաժեշտ է մարդու շնչառության համար:",a:"Թթվածին",v:30},{q:"Ինչպե՞ս է կոչվում օդի հորիզոնական տեղաշարժը:",a:"Քամի",v:40},{q:"Սարք, որով չափում են մթնոլորտային ճնշումը:",a:"Բարոմետր",v:50}]},
+            {name:"Աստվածաշնչյան հերոսներ",questions:[{q:"Առաջին մարդը, ում Աստված ստեղծեց հողից:",a:"Ադամ",v:10},{q:"Ո՞վ կառուցեց հսկայական տապանը՝ ջրհեղեղից փրկվելու համար:",a:"Նոյ",v:20},{q:"Հովիվ, ով պարսատիկով հաղթեց հսկա Գողիաթին:",a:"Դավիթ",v:30},{q:"Մարգարե, ով դուրս բերեց իսրայելցիներին Եգիպտոսի գերությունից:",a:"Մովսես",v:40},{q:"Հիսուսի աշակերտը, ով 30 արծաթով մատնեց նրան:",a:"Հուդա Իսկարիովտացի",v:50}]},
+            {name:"Երկրորդ համաշխարհային",questions:[{q:"Ո՞ր թվականին սկսվեց Երկրորդ համաշխարհային պատերազմը:",a:"1939 թ.",v:10},{q:"Ո՞ր թվականին ավարտվեց պատերազմը:",a:"1945 թ.",v:20},{q:"Նացիստական Գերմանիայի առաջնորդը պատերազմի ժամանակ:",a:"Ադոլֆ Հիտլեր",v:30},{q:"Ո՞ր երկիրը հարձակվեց ԽՍՀՄ-ի վրա 1941 թվականին:",a:"Գերմանիա",v:40},{q:"Ճապոնական քաղաք, որի վրա նետվեց առաջին ատոմային ռումբը:",a:"Հիրոսիմա",v:50}]},
+            {name:"Հարավային Ամերիկա",questions:[{q:"Հարավային Ամերիկայի ամենամեծ պետությունը:",a:"Բրազիլիա",v:10},{q:"Աշխարհի ամենաջրառատ գետը, որը հոսում է այս մայրցամաքով:",a:"Ամազոն",v:20},{q:"Աշխարհի ամենաերկար լեռնաշղթան, որը ձգվում է մայրցամաքի արևմուտքով:",a:"Անդեր",v:30},{q:"Արգենտինայի մայրաքաղաքը:",a:"Բուենոս Այրես",v:40},{q:"Ինկերի հնագույն քաղաքը, որը թաքնված է Պերուի լեռներում:",a:"Մաչու Պիկչու",v:50}]},
+            {name:"Հնդկաստան",questions:[{q:"Հնդկաստանի մայրաքաղաքը:",a:"Նյու Դելի",v:10},{q:"Ագրա քաղաքում գտնվող սպիտակ մարմարե հայտնի դամբարանը:",a:"Թաջ Մահալ",v:20},{q:"Հնդկաստանի անկախության շարժման հոգևոր առաջնորդը:",a:"Մահաթմա Գանդի",v:30},{q:"Կենդանի, որը սրբազան է համարվում հինդուիզմում:",a:"Կով",v:40},{q:"Հնդկական կանանց ավանդական հագուստը:",a:"Սարի",v:50}]},
+            {name:"Ռուսաստանի պատմություն",questions:[{q:"Ռուսաստանի առաջին կայսրը, ով կառուցեց Սանկտ Պետերբուրգը:",a:"Պետրոս I (Մեծ)",v:10},{q:"Ո՞ր թվականին տեղի ունեցավ Հոկտեմբերյան հեղափոխությունը:",a:"1917 թ.",v:20},{q:"ԽՍՀՄ ղեկավարը Երկրորդ համաշխարհային պատերազմի տարիներին:",a:"Իոսիֆ Ստալին",v:30},{q:"Ռուսաստանի վերջին ցարը:",a:"Նիկոլայ II",v:40},{q:"Ո՞ր թվականին փլուզվեց Խորհրդային Միությունը:",a:"1991 թ.",v:50}]},
+            {name:"Աղցաններ",questions:[{q:"Ավանդական ամանորյա աղցան՝ մսով, կարտոֆիլով, ոլոռով և մայոնեզով:",a:"Մայրաքաղաքային (Օլիվիե)",v:10},{q:"Հայտնի աղցան՝ հազարի տերևներով, չորահացով, պարմեզանով և հավի մսով:",a:"Կեսար (Caesar)",v:20},{q:"Հունական աղցանի պարտադիր բաղադրիչ հանդիսացող պանիրը:",a:"Ֆետա",v:30},{q:"Կարմիր ճակնդեղով (բազուկ), կարտոֆիլով և թթու վարունգով աղցան:",a:"Վինեգրետ",v:40},{q:"Ինչի՞ց է պատրաստվում «Միմոզա» աղցանի ամենավերին դեղին շերտը:",a:"Ձվի դեղնուց",v:50}]},
+            {name:"Անապատներ",questions:[{q:"Աշխարհի ամենամեծ ավազային անապատը Աֆրիկայում:",a:"Սահարա",v:10},{q:"Անապատում աճող ամենատարածված փշոտ բույսը:",a:"Կակտուս",v:20},{q:"Ջրի և բուսականության կղզյակ անապատի մեջ:",a:"Օազիս",v:30},{q:"Ասիայի ամենամեծ անապատը (Չինաստան/Մոնղոլիա):",a:"Գոբի",v:40},{q:"Աշխարհի ամենաչոր անապատը, որը գտնվում է Չիլիում:",a:"Ատակամա",v:50}]},
+            {name:"Աշխարհագրություն",questions:[{q:"Երևակայական գիծ, որը Երկիրը բաժանում է հյուսիսային և հարավային կիսագնդերի:",a:"Հասարակած",v:10},{q:"Աշխարհի ամենափոքր մայրցամաքը:",a:"Ավստրալիա",v:20},{q:"Ֆրանսիայի մայրաքաղաքը:",a:"Փարիզ",v:30},{q:"Աշխարհի ամենաբարձր լեռնագագաթը:",a:"Էվերեստ (Ջոմոլունգմա)",v:40},{q:"Միակ պետությունը, որը զբաղեցնում է ամբողջ մայրցամաքը:",a:"Ավստրալիա",v:50}]},
+            {name:"Դրոշներ",questions:[{q:"Ո՞ր երկրի դրոշն է՝ Կարմիր, Կապույտ, Ծիրանագույն:",a:"Հայաստան",v:10},{q:"Դրոշ, որն ունի 50 աստղ և 13 զոլ:",a:"ԱՄՆ",v:20},{q:"Սպիտակ դրոշ՝ կենտրոնում կարմիր շրջանով:",a:"Ճապոնիա",v:30},{q:"Դրոշ, որի կենտրոնում պատկերված է թխկու կարմիր տերև:",a:"Կանադա",v:40},{q:"Կարմիր դրոշ՝ սպիտակ կիսալուսնով և աստղով:",a:"Թուրքիա",v:50}]},
+            {name:"ՀՀ քաղաքներ",questions:[{q:"Հայաստանի մայրաքաղաքը (հիմնադրվել է մ.թ.ա. 782թ.):",a:"Երևան",v:10},{q:"Հայաստանի երկրորդ ամենամեծ քաղաքը:",a:"Գյումրի",v:20},{q:"Քաղաք, որտեղ գտնվում է Մայր Աթոռ Սուրբ Էջմիածինը:",a:"Վաղարշապատ (Էջմիածին)",v:30},{q:"Քաղաք, որը հայտնի է իր հանքային ջրերով և ջրվեժով:",a:"Ջերմուկ",v:40},{q:"Սյունիքի մարզկենտրոնը:",a:"Կապան",v:50}]},
+            {name:"Մեքենաներ",questions:[{q:"Գերմանական ավտոմեքենա, որի լոգոն չորս միահյուսված օղակներ են:",a:"Audi",v:10},{q:"Էլեկտրոմոբիլներ արտադրող ամերիկյան հայտնի ընկերություն (Իլոն Մասկ):",a:"Tesla",v:20},{q:"Ճապոնական ավտոբրենդ (Corolla, Camry):",a:"Toyota",v:30},{q:"Գերմանական մեքենա՝ եռաթև աստղով:",a:"Mercedes-Benz",v:40},{q:"Իտալական սպորտային մեքենա, որի խորհրդանիշը ծառս եղած ձի է:",a:"Ferrari",v:50}]},
+            {name:"Բնական ռեսուրսներ",questions:[{q:"Վառելիք, որը հաճախ անվանում են «Սև ոսկի»:",a:"Նավթ",v:10},{q:"Անգույն, անհոտ վառելիք, որը օգտագործում ենք խոհանոցում:",a:"Բնական գազ",v:20},{q:"Պինդ վառելիք, որը արդյունահանվում է հանքահորերից:",a:"Քարածուխ",v:30},{q:"Թանկարժեք դեղին մետաղ:",a:"Ոսկի",v:40},{q:"Կյանքի համար ամենակարևոր հեղուկ ռեսուրսը:",a:"Ջուր (Քաղցրահամ)",v:50}]},
+            {name:"Թագավորներ",questions:[{q:"Հայոց հզորագույն արքան, ով կառուցեց «Ծովից ծով Հայաստան»:",a:"Տիգրան Մեծ",v:10},{q:"Կիլիկիայի հայոց առաջին թագավորը:",a:"Լևոն Բ (Մեծագործ)",v:20},{q:"Հայոց արքա, ով 301թ. քրիստոնեությունը ընդունեց որպես պետական կրոն:",a:"Տրդատ Գ",v:30},{q:"Ֆրանսիայի թագավոր, ում անվանում էին «Արև արքա»:",a:"Լյուդովիկոս XIV",v:40},{q:"Երիտասարդ մակեդոնացի, ով գրավեց կես աշխարհը:",a:"Ալեքսանդր Մակեդոնացի",v:50}]},
+            {name:"Հապավումներ",questions:[{q:"Ի՞նչ է նշանակում ՀՀ (պետության անվանումը):",a:"Հայաստանի Հանրապետություն",v:10},{q:"Ի՞նչ է նշանակում ԱՄՆ (պետության անվանումը):",a:"Ամերիկայի Միացյալ Նահանգներ",v:20},{q:"Ի՞նչ է նշանակում ԲՈՒՀ (կրթական հաստատություն):",a:"Բարձրագույն Ուսումնական Հաստատություն",v:30},{q:"Ի՞նչ է նշանակում ՄԱԿ (միջազգային կազմակերպություն):",a:"Միավորված Ազգերի Կազմակերպություն",v:40},{q:"Ի՞նչ է նշանակում ԽՍՀՄ (նախկին պետություն):",a:"Խորհրդային Սոցիալիստական Հանրապետությունների Միություն",v:50}]},
+            {name:"Խառը թեմա",questions:[{q:"Քանի՞ օր ունի փետրվարը նահանջ տարում:",a:"29 օր",v:10},{q:"Ո՞րն է ջրի քիմիական բանաձևը:",a:"H2O",v:20},{q:"Քանի՞ հիմնական գույն ունի ծիածանը:",a:"7",v:30},{q:"Աշխարհի ամենաարագավազ ցամաքային կենդանին:",a:"Վագրակատու (Cheetah)",v:40},{q:"Շախմատի ամենաուժեղ խաղաքարը, որը շարժվում է բոլոր ուղղություններով:",a:"Թագուհի",v:50}]},
+            {name:"Հայտնի հայեր",questions:[{q:"Աշխարհահռչակ ֆրանսահայ շանսոնյե, դերասան և հասարակական գործիչ:",a:"Շառլ Ազնավուր",v:10},{q:"Աշխարհահռչակ ծովանկարիչ, ով ծնվել է Թեոդոսիայում:",a:"Հովհաննես Այվազովսկի",v:20},{q:"Խորհրդային Միության հայտնի մարշալ, ով ղեկավարել է Բալթյան ռազմաճակատը:",a:"Հովհաննես Բաղրամյան",v:30},{q:"Ամերիկահայ միլիարդատեր, բարերար, ով մեծ ներդրում է ունեցել Լաս Վեգասի զարգացման մեջ:",a:"Քըրք Քրքորյան",v:40},{q:"«System of a Down» ռոք խմբի մենակատարը:",a:"Սերժ Թանկյան",v:50}]},
+            {name:"Գիտնականներ",questions:[{q:"Անգլիացի ֆիզիկոս, ով բացահայտեց ձգողականության օրենքը (խնձորի լեգենդը):",a:"Իսահակ Նյուտոն",v:10},{q:"Հարաբերականության տեսության հեղինակը (E=mc² բանաձևը):",a:"Ալբերտ Էյնշտեյն",v:20},{q:"Աշխարհահռչակ հայ աստղաֆիզիկոս, Բյուրականի աստղադիտարանի հիմնադիրը:",a:"Վիկտոր Համբարձումյան",v:30},{q:"Ամերիկացի գյուտարար, ով ստեղծել է էլեկտրական լամպը և ֆոնոգրաֆը:",a:"Թոմաս Էդիսոն",v:40},{q:"Ռուս քիմիկոս, ով ստեղծել է քիմիական տարրերի պարբերական աղյուսակը:",a:"Դմիտրի Մենդելեև",v:50}]},
+            {name:"Թանգարաններ",questions:[{q:"Աշխարհի ամենահայտնի և ամենաշատ այցելվող թանգարանը Փարիզում:",a:"Լուվր",v:10},{q:"Հին ձեռագրերի գիտահետազոտական ինստիտուտ-թանգարան Երևանում:",a:"Մատենադարան",v:20},{q:"Սանկտ Պետերբուրգի ամենահայտնի թանգարանը (նախկին Ձմեռային պալատ):",a:"Էրմիտաժ",v:30},{q:"Երևանի Սարյան փողոցում գտնվող հայտնի նկարչի տուն-թանգարանը:",a:"Մարտիրոս Սարյան",v:40},{q:"Լոնդոնում գտնվող աշխարհի հնագույն թանգարաններից մեկը:",a:"Բրիտանական թանգարան",v:50}]},
+            {name:"Թռչուններ",questions:[{q:"Աշխարհի ամենամեծ թռչունը, որը չի կարողանում թռչել, բայց արագ վազում է:",a:"Ջայլամ",v:10},{q:"Թռչուն, որը համարվում է խաղաղության խորհրդանիշ:",a:"Աղավնի",v:20},{q:"Գիշերային գիշատիչ թռչուն, որը համարվում է իմաստության խորհրդանիշ:",a:"Բու",v:30},{q:"Աշխարհի ամենափոքր թռչունը, որը կարող է թռչել նաև դեպի հետ:",a:"Կոլիբրի",v:40},{q:"Թռչուն, որը ապրում է Անտարկտիդայում և հիանալի լողում է, բայց չի թռչում:",a:"Պինգվին",v:50}]},
+            {name:"Բժշկություն",questions:[{q:"Հին հունական բժիշկ, ում անունով երդվում են բոլոր բժիշկները մինչ օրս:",a:"Հիպոկրատ",v:10},{q:"Մարդու օրգան, որը մղում է արյունը ամբողջ մարմնով:",a:"Սիրտ",v:20},{q:"Սարք, որով չափում են մարդու մարմնի ջերմաստիճանը:",a:"Ջերմաչափ (Թերմոմետր)",v:30},{q:"Բժիշկ, ով զբաղվում է ատամների բուժմամբ:",a:"Ատամնաբույժ (Ստոմատոլոգ)",v:40},{q:"Ալեքսանդր Ֆլեմինգի հայտնաբերած առաջին հակաբիոտիկը:",a:"Պենիցիլին",v:50}]},
+            {name:"Հեքիաթներ",questions:[{q:"Հեքիաթի հերոսուհի, ում տատիկին կերավ գայլը:",a:"Կարմիր գլխարկ",v:10},{q:"Ո՞վ կորցրեց իր բյուրեղապակյա կոշիկը պարահանդեսից փախչելիս:",a:"Մոխրոտիկը",v:20},{q:"Թումանյանի հերոսը, ով ասում էր. «Ինչքան ուզում ես սուտ ասա, մեկ է՝ իմ քունը չի տանում»:",a:"Սուտասանը",v:30},{q:"Փայտե տղա, ում քիթը երկարում էր սուտ խոսելիս (իտալական տարբերակը՝ Պինոկիո):",a:"Բուրատինո",v:40},{q:"Աղջիկ, ով ապրում էր անտառում յոթ թզուկների հետ:",a:"Սպիտակաձյունիկը",v:50}]},
+            {name:"Հին Հունաստան",questions:[{q:"Օլիմպոս լեռան վրա բնակվող հին հունական գլխավոր աստվածը:",a:"Զևս",v:10},{q:"Որտե՞ղ են սկիզբ առել Օլիմպիական խաղերը:",a:"Օլիմպիա",v:20},{q:"Հույն փիլիսոփա, Սոկրատեսի աշակերտը և Արիստոտելի ուսուցիչը:",a:"Պլատոն",v:30},{q:"Հունական քաղաք-պետություն, որը հայտնի էր իր խիստ ռազմական դաստիարակությամբ:",a:"Սպարտա",v:40},{q:"Կույր բանաստեղծ, «Իլիական» և «Ոդիսական» պոեմների հեղինակը:",a:"Հոմերոս",v:50}]},
+            {name:"Երկրներ",questions:[{q:"Աշխարհի ամենամեծ պետությունը (տարածքով):",a:"Ռուսաստան",v:10},{q:"Եվրոպական երկիր, որը քարտեզի վրա նման է երկարաճիտ կոշիկի:",a:"Իտալիա",v:20},{q:"Ո՞ր երկրի մայրաքաղաքն է Բեռլինը:",a:"Գերմանիա",v:30},{q:"Աֆրիկյան երկիր, որտեղ գտնվում են հայտնի բուրգերը:",a:"Եգիպտոս",v:40},{q:"Աշխարհի ամենաշատ բնակչություն ունեցող երկիրը (ներկայումս):",a:"Հնդկաստան",v:50}]},
+            {name:"Լեռներ",questions:[{q:"Հայաստանի Հանրապետության ամենաբարձր լեռնագագաթը:",a:"Արագած",v:10},{q:"Աշխարհի ամենաբարձր գագաթը (Հիմալայներում):",a:"Էվերեստ (Ջոմոլունգմա)",v:20},{q:"Բիբլիական լեռը, որի վրա, ըստ ավանդության, իջավ Նոյյան տապանը:",a:"Արարատ",v:30},{q:"Աֆրիկայի ամենաբարձր լեռը:",a:"Կիլիմանջարո",v:40},{q:"Եվրոպայի ամենաբարձր լեռը (Կովկասյան լեռներում):",a:"Էլբրուս",v:50}]},
+            {name:"Հայ գրողներ",questions:[{q:"«Ամենայն հայոց բանաստեղծ», ում գրչին են պատկանում բազմաթիվ հեքիաթներ և պոեմներ:",a:"Հովհաննես Թումանյան",v:10},{q:"«Ես իմ անուշ Հայաստանի» բանաստեղծության հեղինակը:",a:"Եղիշե Չարենց",v:20},{q:"Առաջին աշխարհաբար վեպի՝ «Վերք Հայաստանի»-ի հեղինակը:",a:"Խաչատուր Աբովյան",v:30},{q:"20-րդ դարի հայ մեծ բանաստեղծ, «Անլռելի զանգակատուն» պոեմի հեղինակը:",a:"Պարույր Սևակ",v:40},{q:"«Սամվել» և «Խենթը» պատմավեպերի հեղինակը:",a:"Րաֆֆի",v:50}]},
+            {name:"Խմիչքներ",questions:[{q:"Ջրի քիմիական բանաձևը:",a:"H2O",v:10},{q:"Ալկոհոլային խմիչք, որը ստանում են խաղողի հյութի խմորումից:",a:"Գինի",v:20},{q:"Տաք ըմպելիք, որը ծագել է Չինաստանում և պատրաստվում է տերևներից:",a:"Թեյ",v:30},{q:"Սև գույնի, կոֆեին պարունակող առավոտյան ըմպելիք:",a:"Սուրճ",v:40},{q:"Սպիտակ սննդարար հեղուկ, որը ստանում են կովից:",a:"Կաթ",v:50}]},
+            {name:"Ընտանի կենդանիներ",questions:[{q:"Կենդանի, որին անվանում են «մարդու լավագույն ընկեր»:",a:"Շուն",v:10},{q:"Կենդանի, որը, ըստ ասացվածքի, ունի 9 կյանք:",a:"Կատու",v:20},{q:"Փոքրիկ կրծող, որին հաճախ պահում են վանդակում և անվի մեջ վազեցնում:",a:"Համստեր",v:30},{q:"Թռչուն, որը կարողանում է կրկնել մարդու խոսքերը:",a:"Թութակ",v:40},{q:"Մեծ կենդանի, որը կարող է քնել կանգնած:",a:"Ձի",v:50}]},
+            {name:"Համաշխարհային գրողներ",questions:[{q:"Անգլիացի դրամատուրգ, «Համլետ»-ի և «Ռոմեո և Ջուլիետ»-ի հեղինակը:",a:"Ուիլյամ Շեքսպիր",v:10},{q:"«Հարի Փոթեր» գրքաշարի հեղինակը:",a:"Ջոան Ռոուլինգ",v:20},{q:"Դետեկտիվ ժանրի թագուհին (Ագաթա ...):",a:"Քրիստի",v:30},{q:"«Երեք հրացանակիրները» վեպի հեղինակը:",a:"Ալեքսանդր Դյումա",v:40},{q:"«Ծերունին և ծովը» վիպակի հեղինակը:",a:"Էռնեստ Հեմինգուեյ",v:50}]},
+            {name:"Չինաստան",questions:[{q:"Չինաստանի մայրաքաղաքը:",a:"Պեկին",v:10},{q:"Սև և սպիտակ արջ, որը համարվում է Չինաստանի ազգային խորհրդանիշը:",a:"Պանդա",v:20},{q:"Տիեզերքից տեսանելի (մասամբ) հսկայական կառույց Չինաստանում:",a:"Չինական Մեծ Պարիսպ",v:30},{q:"Աշխարհի ամենաշատ բնակչություն ունեցող երկիրը (մինչև վերջերս):",a:"Չինաստան",v:40},{q:"Հացահատիկ, որը չինական խոհանոցի հիմքն է:",a:"Բրինձ",v:50}]},
+            {name:"Հայտնի ընկերություններ",questions:[{q:"iPhone և iPad արտադրող ամերիկյան տեխնոլոգիական ընկերությունը:",a:"Apple",v:10},{q:"Աշխարհի ամենամեծ որոնողական համակարգը:",a:"Google",v:20},{q:"Զովացուցիչ ըմպելիք, որի լոգոն կարմիր է սպիտակ գրությամբ:",a:"Coca-Cola",v:30},{q:"Սպորտային հագուստի բրենդ, որի կարգախոսն է «Just Do It»:",a:"Nike",v:40},{q:"Ամերիկյան օնլայն առևտրի հսկա ընկերություն, որը հիմնել է Ջեֆ Բեզոսը:",a:"Amazon",v:50}]},
+            {name:"Քաղաքներ",questions:[{q:"Քաղաք, որտեղ գտնվում է Էյֆելյան աշտարակը:",a:"Փարիզ",v:10},{q:"Քաղաք, որտեղ գտնվում է Ազատության արձանը:",a:"Նյու Յորք",v:20},{q:"Ռուսաստանի մայրաքաղաքը՝ Կրեմլով և Կարմիր հրապարակով:",a:"Մոսկվա",v:30},{q:"Քաղաք, որտեղ գտնվում է աշխարհի ամենաբարձր շենքը (Բուրջ Խալիֆա):",a:"Դուբայ",v:40},{q:"Ավստրալիական քաղաք, որը հայտնի է իր օպերայի շենքով:",a:"Սիդնեյ",v:50}]},
+            {name:"Բույսեր",questions:[{q:"Սիրո խորհրդանիշ ծաղիկ, որն ունի փշեր:",a:"Վարդ",v:10},{q:"Բույս, որն աճում է անապատում և փշեր ունի:",a:"Կակտուս",v:20},{q:"Դեղին ծաղիկ, որը միշտ շրջվում է դեպի արևը:",a:"Արևածաղիկ",v:30},{q:"Արագ աճող բույս, որը պանդաների հիմնական սնունդն է:",a:"Բամբուկ",v:40},{q:"Ի՞նչ գազ են արտադրում բույսերը ֆոտոսինթեզի ժամանակ (մեզ անհրաժեշտ):",a:"Թթվածին",v:50}]},
+            {name:"Արվեստ",questions:[{q:"Ո՞վ է նկարել հանրահայտ «Մոնա Լիզա»-ն:",a:"Լեոնարդո դա Վինչի",v:10},{q:"Հոլանդացի նկարիչ, ով հոգեկան խանգարման պահին կտրել էր իր ականջի մի մասը:",a:"Վինսենթ վան Գոգ",v:20},{q:"Վերածննդի դարաշրջանի քանդակագործ, «Դավիթ» արձանի հեղինակը:",a:"Միքելանջելո",v:30},{q:"Իսպանացի նկարիչ, կուբիզմի հիմնադիրներից, «Գերնիկա»-ի հեղինակը:",a:"Պաբլո Պիկասո",v:40},{q:"Աշխարհահռչակ հայ ծովանկարիչ:",a:"Հովհաննես Այվազովսկի",v:50}]},
+            {name:"Հայտնի շինություններ",questions:[{q:"Հին Եգիպտոսի հայտնի դամբարանները:",a:"Բուրգեր",v:10},{q:"Փարիզի խորհրդանիշ մետաղական աշտարակը:",a:"Էյֆելյան աշտարակ",v:20},{q:"Հռոմի հնագույն ամֆիթատրոնը, որտեղ կռվում էին գլադիատորները:",a:"Կոլիզեյ",v:30},{q:"Սպիտակ մարմարե դամբարան Հնդկաստանում:",a:"Թաջ Մահալ",v:40},{q:"Անտոնիո Գաուդիի նախագծած անավարտ տաճարը Բարսելոնայում:",a:"Սագրադա Ֆամիլիա",v:50}]},
+            {name:"Լեզուներ",questions:[{q:"Աշխարհի ամենատարածված միջազգային լեզուն:",a:"Անգլերեն",v:10},{q:"Ամենաշատ խոսողներ ունեցող մայրենի լեզուն:",a:"Չինարեն (Մանդարին)",v:20},{q:"Գրավոր խոսքի փոքրագույն միավորները:",a:"Տառեր",v:30},{q:"Հին Հռոմի լեզուն, որն այժմ համարվում է «մեռած»:",a:"Լատիներեն",v:40},{q:"Հարավային Ամերիկայի մեծ մասում պաշտոնական լեզուն:",a:"Իսպաներեն",v:50}]},
+            {name:"Կրոններ",questions:[{q:"Քրիստոնյաների սուրբ գիրքը:",a:"Աստվածաշունչ",v:10},{q:"Իսլամի սուրբ գիրքը:",a:"Ղուրան",v:20},{q:"Ասիական կրոն, որի հիմնադիրը Սիդհարթա Գաուտաման է:",a:"Բուդդայականություն",v:30},{q:"Հուդայականության (հրեաների) սուրբ գիրքը:",a:"Թորա",v:40},{q:"Հնդկաստանի հիմնական կրոնը:",a:"Հինդուիզմ",v:50}]},
+            {name:"Չեմպիոններ",questions:[{q:"Արգենտինացի ֆուտբոլիստ, աշխարհի չեմպիոն (2022):",a:"Լիոնել Մեսսի",v:10},{q:"Ճամայկացի վազորդ, աշխարհի ռեկորդակիր 100մ և 200մ վազքում:",a:"Ուսեյն Բոլտ",v:20},{q:"Ամերիկացի լողորդ, օլիմպիական խաղերի բացարձակ ռեկորդակիր:",a:"Մայքլ Ֆելփս",v:30},{q:"Նորվեգացի շախմատիստ, աշխարհի երկարամյա չեմպիոն:",a:"Մագնուս Կառլսեն",v:40},{q:"Ֆորմուլա 1-ի բրիտանացի վարորդ, յոթակի չեմպիոն:",a:"Լյուիս Հեմիլթոն",v:50}]}
+        ];
+
+        // ==========================================
+        // 48 ՖԻՔՍՎԱԾ ՓԱԹԵԹՆԵՐ
+        // ==========================================
+        const packageDefinitions = [
+            [0, 16, 32], [1, 17, 33], [2, 18, 34], [3, 19, 35], [4, 20, 36], [5, 21, 37], [6, 22, 38], [7, 23, 39],
+            [8, 24, 40], [9, 25, 41], [10, 26, 42], [11, 27, 43], [12, 28, 44], [13, 29, 45], [14, 30, 46], [15, 31, 47],
+            [0, 17, 34], [1, 18, 35], [2, 19, 36], [3, 20, 37], [4, 21, 38], [5, 22, 39], [6, 23, 40], [7, 24, 41],
+            [8, 25, 42], [9, 26, 43], [10, 27, 44], [11, 28, 45], [12, 29, 46], [13, 30, 47], [14, 31, 32], [15, 16, 33],
+            [0, 18, 36], [1, 19, 37], [2, 20, 38], [3, 21, 39], [4, 22, 40], [5, 23, 41], [6, 24, 42], [7, 25, 43],
+            [8, 26, 44], [9, 27, 45], [10, 28, 46], [11, 29, 47], [12, 30, 32], [13, 31, 33], [14, 16, 34], [15, 17, 35]
+        ];
+        
+        let appRole = null; 
+        let currentPhase = 'menu'; 
+        let scores = [0, 0, 0];
+        let historyStack = [];
+        let currentAttempts = [false, false, false];
+        let currentQuestionVal = 0;
+        let currentTileId = null;
+        let activeCategories = [];
+        let playedTilesGlobal = []; 
+        let playedPackages = []; 
+
+        const mainMenu = document.getElementById('mainMenu');
+        const gameAreaWrapper = document.getElementById('gameAreaWrapper');
+        const gridContainer = document.getElementById('gridContainer');
+        const modal = document.getElementById('questionModal');
+
+        function initRole(role) {
+            appRole = role;
+            document.getElementById('roleOverlay').style.display = 'none';
+
+            if (role === 'audience') {
+                document.body.classList.add('audience-mode');
+                document.title = "Տաղավար (Audience)";
+                mainMenu.style.display = 'flex';
+                document.getElementById('audienceWaiting').style.display = 'block';
+                
+                db.on('value', (snapshot) => {
+                    const data = snapshot.val();
+                    if (data) loadStateFromObject(data);
+                });
+
+            } else {
+                document.title = "Խաղավար (Host)";
+                renderMenu();
+                mainMenu.style.display = 'flex';
+                syncToDB(); 
+            }
+        }
+
+        function syncToDB() {
+            if (appRole !== 'host') return;
+            playedTilesGlobal = Array.from(document.querySelectorAll('.point-cell.played')).map(el => el.id);
+            const state = {
+                phase: currentPhase,
+                scores: [...scores],
+                names: [
+                    document.getElementById('name1').value,
+                    document.getElementById('name2').value,
+                    document.getElementById('name3').value
+                ],
+                activeCategories: activeCategories,
+                playedTiles: playedTilesGlobal,
+                playedPackages: playedPackages,
+                modal: {
+                    isOpen: modal.style.display === 'flex',
+                    cat: document.getElementById('modalCategory').innerText,
+                    val: document.getElementById('modalValue').innerText
+                }
+            };
+            db.set(state); 
+        }
+
+        function loadStateFromObject(state) {
+            if (state.phase === 'menu') {
+                mainMenu.style.display = 'flex';
+                gameAreaWrapper.style.display = 'none';
+                document.getElementById('audienceWaiting').style.display = 'block';
+                modal.style.display = 'none'; 
+            } else {
+                mainMenu.style.display = 'none';
+                gameAreaWrapper.style.display = 'flex';
+
+                if (JSON.stringify(activeCategories) !== JSON.stringify(state.activeCategories)) {
+                    activeCategories = state.activeCategories || [];
+                    initGrid(); 
+                }
+
+                scores = state.scores || [0,0,0];
+                document.getElementById('score1').innerText = scores[0];
+                document.getElementById('score2').innerText = scores[1];
+                document.getElementById('score3').innerText = scores[2];
+                
+                document.getElementById('name1').value = state.names ? state.names[0] : "Թիմ 1";
+                document.getElementById('name2').value = state.names ? state.names[1] : "Թիմ 2";
+                document.getElementById('name3').value = state.names ? state.names[2] : "Թիմ 3";
+                syncNames();
+
+                document.querySelectorAll('.point-cell').forEach(cell => {
+                    if (state.playedTiles && state.playedTiles.includes(cell.id)) {
+                        cell.classList.add('played');
+                        cell.innerText = "";
+                    } else {
+                        cell.classList.remove('played');
+                        const parts = cell.id.split('-');
+                        cell.innerText = activeCategories[parts[1]].questions[parts[2]].v;
+                    }
+                });
+
+                if (state.modal && state.modal.isOpen) {
+                    modal.style.display = 'flex';
+                    document.getElementById('modalCategory').innerText = state.modal.cat;
+                    document.getElementById('modalValue').innerText = state.modal.val;
+                } else {
+                    modal.style.display = 'none';
+                }
+            }
+        }
+
+        function renderMenu() {
+            const menuGridContainer = document.getElementById('menuGridContainer');
+            menuGridContainer.innerHTML = ''; 
+            
+            for (let i = 0; i < packageDefinitions.length; i++) {
+                const btn = document.createElement('button');
+                btn.className = 'package-btn';
+                btn.id = `pkg-btn-${i}`;
+                btn.onclick = () => startFixedPackage(i);
+                btn.innerText = `Փաթեթ ${i + 1}`;
+                
+                if (playedPackages.includes(i)) {
+                    btn.disabled = true;
+                }
+                menuGridContainer.appendChild(btn);
+            }
+            document.getElementById('packagesLeft').innerText = packageDefinitions.length - playedPackages.length;
+        }
+
+        function startFixedPackage(pkgIndex) {
+            if (scores.some(s => s !== 0)) {
+                if (confirm("Սկսել նոր փաթեթը զրոյական հաշվո՞վ, թե՞ շարունակել ընթացիկ հաշիվը:\n\nOK = ԶՐՈՅԱՑՆԵԼ\nCancel = ՇԱՐՈՒՆԱԿԵԼ")) {
+                    scores = [0, 0, 0]; document.getElementById('score1').innerText = 0; document.getElementById('score2').innerText = 0; document.getElementById('score3').innerText = 0;
+                }
+            }
+            
+            activeCategories = [];
+            const catIndices = packageDefinitions[pkgIndex];
+            for (let i = 0; i < catIndices.length; i++) {
+                activeCategories.push(masterData[catIndices[i]]);
+            }
+            
+            playedPackages.push(pkgIndex);
+            document.getElementById('packagesLeft').innerText = packageDefinitions.length - playedPackages.length;
+            
+            const btn = document.getElementById(`pkg-btn-${pkgIndex}`);
+            if(btn) btn.disabled = true;
+
+            currentPhase = 'game';
+            mainMenu.style.display = 'none';
+            gameAreaWrapper.style.display = 'flex';
+            currentAttempts = [false, false, false];
+            initGrid();
+            syncToDB(); 
+        }
+
+        function fullResetGame(skipConfirm = false) {
+            if(skipConfirm || confirm("Վերագործարկե՞լ ամբողջ խաղը:")) {
+                playedPackages = [];
+                scores = [0, 0, 0];
+                document.getElementById('score1').innerText = 0; document.getElementById('score2').innerText = 0; document.getElementById('score3').innerText = 0;
+                renderMenu();
+                currentPhase = 'menu';
+                syncToDB();
+            }
+        }
+
+        function goToMenu() {
+            if(confirm("Վերադառնա՞լ մենյու:")) {
+                currentPhase = 'menu';
+                gameAreaWrapper.style.display = 'none';
+                mainMenu.style.display = 'flex';
+                syncToDB();
+            }
+        }
+
+        function resetGameScore() {
+            if(confirm("Զրոյացնե՞լ հաշիվը:")) {
+                scores = [0, 0, 0];
+                document.getElementById('score1').innerText = 0; document.getElementById('score2').innerText = 0; document.getElementById('score3').innerText = 0;
+                syncToDB();
+            }
+        }
+
+        function initGrid() {
+            gridContainer.innerHTML = "";
+            activeCategories.forEach((cat, catIndex) => {
+                let catDiv = document.createElement('div');
+                catDiv.className = 'grid-cell category-cell';
+                catDiv.innerText = cat.name;
+                gridContainer.appendChild(catDiv);
+
+                cat.questions.forEach((qObj, qIndex) => {
+                    let btn = document.createElement('div');
+                    btn.className = 'grid-cell point-cell';
+                    btn.innerText = qObj.v;
+                    btn.id = `tile-${catIndex}-${qIndex}`;
+                    if(appRole === 'host') btn.onclick = () => openQuestion(catIndex, qIndex, btn.id);
+                    gridContainer.appendChild(btn);
+                });
+            });
+            syncNames();
+        }
+
+        function syncNames() {
+            const n1 = document.getElementById('name1').value;
+            const n2 = document.getElementById('name2').value;
+            const n3 = document.getElementById('name3').value;
+            if(document.getElementById('labelTeam1')) document.getElementById('labelTeam1').innerText = n1;
+            if(document.getElementById('labelTeam2')) document.getElementById('labelTeam2').innerText = n2;
+            if(document.getElementById('labelTeam3')) document.getElementById('labelTeam3').innerText = n3;
+        }
+
+        function saveState(tileClosedId = null) {
+            historyStack.push({ scores: [...scores], closedTileId: tileClosedId, attempts: [...currentAttempts] });
+        }
+
+        function undoLastAction() {
+            if (historyStack.length === 0) { alert("Հետ գնալու քայլ չկա։"); return; }
+            const lastState = historyStack.pop();
+            scores = lastState.scores;
+            currentAttempts = lastState.attempts;
+            document.getElementById('score1').innerText = scores[0];
+            document.getElementById('score2').innerText = scores[1];
+            document.getElementById('score3').innerText = scores[2];
+            for(let i = 0; i < 3; i++) {
+                const box = document.getElementById(`team-box-${i+1}`);
+                if (box) currentAttempts[i] ? box.classList.add('disabled-team') : box.classList.remove('disabled-team');
+            }
+            if (lastState.closedTileId) {
+                const tile = document.getElementById(lastState.closedTileId);
+                if (tile) {
+                    tile.classList.remove('played');
+                    const parts = lastState.closedTileId.split('-');
+                    tile.innerText = activeCategories[parseInt(parts[1])].questions[parseInt(parts[2])].v;
+                    tile.onclick = () => openQuestion(parseInt(parts[1]), parseInt(parts[2]), lastState.closedTileId);
+                }
+            }
+            syncToDB();
+        }
+
+        function handleScore(teamIndex, isCorrect) {
+            const scoreIdx = teamIndex - 1;
+            const alreadyFailedCount = currentAttempts.filter(Boolean).length;
+            const willClose = isCorrect || (!isCorrect && alreadyFailedCount === 2);
+            saveState(willClose ? currentTileId : null);
+
+            if (isCorrect) {
+                scores[scoreIdx] += currentQuestionVal;
+                document.getElementById('score1').innerText = scores[0]; document.getElementById('score2').innerText = scores[1]; document.getElementById('score3').innerText = scores[2];
+                document.getElementById('modalAnswer').style.display = 'block';
+                document.querySelectorAll('.btn-score, .btn-close-modal, .btn-reveal').forEach(btn => btn.disabled = true);
+                setTimeout(() => { closeModal(true); }, 4000); 
+            } else {
+                scores[scoreIdx] -= currentQuestionVal;
+                currentAttempts[scoreIdx] = true;
+                document.getElementById('score1').innerText = scores[0]; document.getElementById('score2').innerText = scores[1]; document.getElementById('score3').innerText = scores[2];
+                const box = document.getElementById(`team-box-${teamIndex}`);
+                if(box) box.classList.add('disabled-team');
+                if (currentAttempts.every(attempt => attempt === true)) {
+                    document.getElementById('modalAnswer').style.display = 'block';
+                    document.querySelectorAll('.btn-score, .btn-close-modal, .btn-reveal').forEach(btn => btn.disabled = true);
+                    setTimeout(() => closeModal(true), 4000);
+                }
+            }
+            syncToDB();
+        }
+
+        function closeWithNoWinner() {
+            saveState(currentTileId);
+            document.getElementById('modalAnswer').style.display = 'block';
+            document.querySelectorAll('.btn-score, .btn-close-modal, .btn-reveal').forEach(btn => btn.disabled = true);
+            document.getElementById('btnCloseNoWinner').innerText = "Փակվում է...";
+            setTimeout(() => { closeModal(true); }, 4000);
+            syncToDB();
+        }
+
+        function openQuestion(catIdx, qIdx, tileId) {
+            const data = activeCategories[catIdx].questions[qIdx];
+            currentQuestionVal = data.v;
+            currentTileId = tileId;
+            currentAttempts = [false, false, false];
+
+            document.getElementById('modalCategory').innerText = activeCategories[catIdx].name;
+            document.getElementById('modalValue').innerText = data.v;
+            document.getElementById('modalQuestion').innerText = data.q;
+            document.getElementById('modalAnswer').innerText = data.a;
+            
+            document.getElementById('modalAnswer').style.display = 'none';
+            document.querySelectorAll('.btn-score, .btn-close-modal, .btn-reveal').forEach(btn => btn.disabled = false);
+            document.getElementById('btnCloseNoWinner').innerText = "Փակել (Ոչ ոք)";
+            document.querySelectorAll('.team-action-box').forEach(box => box.classList.remove('disabled-team'));
+            
+            modal.style.display = 'flex';
+            syncNames();
+            syncToDB(); 
+        }
+
+        function revealAnswer() { 
+            document.getElementById('modalAnswer').style.display = 'block'; 
+            syncToDB();
+        }
+
+        function closeModal(markAsPlayed) {
+            modal.style.display = 'none';
+            if (markAsPlayed && currentTileId) {
+                const tile = document.getElementById(currentTileId);
+                if(tile) { tile.classList.add('played'); tile.innerText = ""; tile.onclick = null; }
+            }
+            syncToDB(); 
+        }
+    </script>
+</body>
+</html>
